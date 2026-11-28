@@ -10,21 +10,21 @@
     "share_below_55": 0.436
   },
   "example": {
-    "from": "Panthéon",
-    "to": "Saint-Germain-des-Prés",
+    "from": "Arènes de Lutèce",
+    "to": "Institut de France",
     "routes": {
       "shortest": {
-        "length_m": 1579,
+        "length_m": 2164.8,
         "loudest_db": 75,
         "loudest": "75 dB or more"
       },
       "quietest (shortest among the quietest)": {
-        "length_m": 1587,
+        "length_m": 2278.0,
         "loudest_db": 70,
         "loudest": "70-75 dB"
       },
       "spanning tree path": {
-        "length_m": 3410,
+        "length_m": 4878.4,
         "loudest_db": 70,
         "loudest": "70-75 dB"
       }

@@ -79,11 +79,11 @@ Before using the map, I had guessed a noise level from the type of each street (
 
 The tree path is a correct answer, but often a strange route, since the spanning tree ignores distances. What makes more sense for a walk is the shortest route among those whose loudest street equals $\beta(u,v)$. I get $\beta(u,v)$ from the reconstruction tree, then run Dijkstra on lengths using only the streets that are not louder than that.
 
-![Three routes from the Panthéon to Saint-Germain-des-Prés](figures/paris_route.png)
+![Three routes from the Arènes de Lutèce to the Institut de France](figures/paris_route.png)
 
-From the Panthéon to Saint-Germain-des-Prés, the shortest route (1.58 km) reaches the 75 dB class. Shifting it by a few streets keeps it in the 70-75 dB class for 1.59 km. The tree path has the same loudest class but is 3.41 km long.
+From the Arènes de Lutèce to the Institut de France, the shortest route (2.16 km) follows the quays and reaches the 75 dB class. The quietest route cuts through the 6th arrondissement instead and stays in the 70-75 dB class, for 2.28 km. The tree path has the same loudest class but is 4.88 km long.
 
-That example is about as good as it gets. Over 400 random walks longer than 800 m, the quiet route avoids a louder class in only 29% of cases, and always by a single class; the other 71% cannot do better than the shortest route. The reason is visible on the reconstruction tree, cut at a given threshold:
+Such examples are the exception. Over 400 random walks longer than 800 m, the quiet route avoids a louder class in only 29% of cases, and always by a single class; the other 71% cannot do better than the shortest route. The reason is visible on the reconstruction tree, cut at a given threshold:
 
 ![The walking network keeping only streets below 70 dB](figures/paris_islands.png)
 

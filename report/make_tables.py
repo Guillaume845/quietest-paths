@@ -58,6 +58,10 @@ def main():
     short, quiet, tree = r["shortest"], r["quietest (shortest among the quietest)"], r["spanning tree path"]
     cmp_, isl = s["street_type_estimate_vs_map"], s["islands"]
 
+    def place(name):
+        # "the Pantheon", but "Saint-Michel"
+        return name if name.startswith(("Saint", "Port")) else "the " + name
+
     def cls(x):
         return x["loudest"].replace(" dB", "~dB")
 
@@ -66,11 +70,12 @@ def main():
         f"street, path in a garden, and so on); those guesses fall in the same class as the map for only "
         f"{100 * cmp_['same_class_share']:.0f}\\% of the segments (Spearman correlation "
         f"{cmp_['spearman']:.2f}).\n\n"
-        f"From the {ex['from']} to {ex['to']} (\\cref{{fig:paris}}), the shortest route is {short['length_m']/1000:.2f}~km "
-        f"long and reaches the class {cls(short)}. The quietest route stays in the class {cls(quiet)}, for "
+        f"From {place(ex['from'])} to {place(ex['to'])} (\\cref{{fig:paris}}), the shortest route is {short['length_m']/1000:.2f}~km "
+        f"long, follows the quays and reaches the class {cls(short)}. The quietest route goes through the 6th "
+        f"arrondissement and stays in the class {cls(quiet)}, for "
         f"{quiet['length_m']/1000:.2f}~km; the raw spanning tree path has the same loudest class but is "
         f"{tree['length_m']/1000:.2f}~km long.\n\n"
-        f"This example is about as good as it gets. Over {rw['count']} random walks longer than 800~m, the "
+        f"Such examples are the exception. Over {rw['count']} random walks longer than 800~m, the "
         f"quietest route is in a lower class than the shortest one in only {100*rw['share_quieter']:.0f}\\% of "
         f"the cases, always by one class, with a median detour of {rw['median_extra_distance_pct']:.0f}\\% over all "
         f"walks. The reconstruction tree explains why. Cutting it at a threshold $t$ gives the components of "

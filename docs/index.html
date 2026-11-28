@@ -190,8 +190,8 @@ async function main() {
     sel.innerHTML = '<option value="">choose a landmark…</option>' + names.map(n => `<option>${n}</option>`).join("");
     sel.onchange = () => { const v = data.landmarks[sel.value] ?? null; if (id === "selA") A = v; else B = v; compute(); };
   }
-  document.getElementById("selA").value = "Panthéon"; A = data.landmarks["Panthéon"];
-  document.getElementById("selB").value = "Saint-Germain-des-Prés"; B = data.landmarks["Saint-Germain-des-Prés"];
+  document.getElementById("selA").value = "Arènes de Lutèce"; A = data.landmarks["Arènes de Lutèce"];
+  document.getElementById("selB").value = "Institut de France"; B = data.landmarks["Institut de France"];
   compute();
 
   let next = "A";

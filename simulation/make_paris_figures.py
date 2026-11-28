@@ -52,7 +52,7 @@ LANDMARKS = {
 
 def route_stats(planner, noise, path, length):
     worst = max(noise[(a, b)] for a, b in zip(path, path[1:]))
-    return {"length_m": round(length), "loudest_db": worst, "loudest": label(worst)}
+    return {"length_m": round(length, 1), "loudest_db": worst, "loudest": label(worst)}
 
 
 def path_length(edges_len, path):
@@ -106,7 +106,13 @@ def main():
         quiet, quiet_len = planner.quiet_short_route(u, v)
         saved = route_stats(planner, noise, short, short_len)["loudest_db"] - planner.bottleneck(u, v)
         detour = quiet_len / short_len
-        score = saved - 20 * max(0, detour - 1.35)
+        if short_len < 1500:  # long enough to cross the map
+            continue
+        # share of the shortest route that the quiet route does not use, so that
+        # the two routes are visibly different on the figure
+        on_quiet = {frozenset(e) for e in zip(quiet, quiet[1:])}
+        different = sum(length[e] for e in zip(short, short[1:]) if frozenset(e) not in on_quiet) / short_len
+        score = saved + 10 * different - 20 * max(0, detour - 1.35)
         if best is None or score > best[0]:
             best = (score, a, b)
     _, name_a, name_b = best
