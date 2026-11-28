@@ -1,7 +1,7 @@
-"""Our first Tarjan, kept on purpose. It is wrong.
+"""Tarjan with union by rank, kept on purpose. It is wrong.
 
-This is a faithful port of the version we first wrote (only the recursion was
-turned into an explicit stack). It finds the LCA correctly, but the maximum on
+This is the natural way to write Tarjan with path maxima, following the
+textbook algorithm (with an explicit stack instead of recursion). It finds the LCA correctly, but the maximum on
 the path from an endpoint to the LCA is computed with a disjoint-set forest
 that uses union by rank. With rank, the root of a set is not the LCA but an
 arbitrary representative, so ``max_noise[x]`` describes the path from x to

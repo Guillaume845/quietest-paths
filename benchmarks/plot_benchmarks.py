@@ -25,7 +25,7 @@ LABELS = {
     "krt-tarjan": "KRT + Tarjan",
     "small-to-large": "small-to-large",
     "krt-sparse": "KRT + sparse table",
-    "tarjan-rank-buggy": "first version, union by rank (wrong)",
+    "tarjan-rank-buggy": "Tarjan + union by rank (wrong)",
 }
 COLOURS = {
     "naive": "#9e9e9e", "binary-lifting": "#e9a03b", "tarjan": "#5c9e5c",

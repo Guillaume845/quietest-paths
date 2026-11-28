@@ -18,7 +18,7 @@ ORDER = [("naive", "tree walk"),
          ("krt-tarjan", "KRT + Tarjan"),
          ("small-to-large", "small-to-large"),
          ("krt-sparse", "KRT + sparse table"),
-         ("tarjan-rank-buggy", "first version")]
+         ("tarjan-rank-buggy", "union by rank")]
 
 
 def table(name, caption, label):
@@ -41,7 +41,7 @@ def table(name, caption, label):
                 cells.append(cell + ("$^\\ast$" if r["correct"] == "False" else ""))
         out.append(label_algo + " & " + " & ".join(cells) + " \\\\")
     out += ["\\bottomrule", "\\end{tabular}",
-            f"\\caption{{{caption} $^\\ast$: wrong answers. The last row is the first version (\\cref{{sec:first}}).}}\\label{{{label}}}", "\\end{table}"]
+            f"\\caption{{{caption} $^\\ast$: wrong answers. The last row does not work, see \\cref{{sec:first}}.}}\\label{{{label}}}", "\\end{table}"]
     return "\n".join(out) + "\n"
 
 

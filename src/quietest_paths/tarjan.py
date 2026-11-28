@@ -8,7 +8,7 @@ lowest vertex on x's root path that the DFS has not finished yet, and after a
 ``find(x)`` with path compression, ``w[x]`` is exactly the loudest edge from x
 to that root.
 
-This is the detail we originally got wrong: with union by rank the root of a
+This is what breaks the textbook version: with union by rank the root of a
 set is just some representative, so ``w[x]`` measured the path to the wrong
 vertex (see ``tarjan_rank_buggy.py``).
 

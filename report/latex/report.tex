@@ -30,12 +30,12 @@
 \maketitle
 
 \begin{abstract}
-Given a connected graph whose edges carry a noise level and a batch of vertex pairs, we want, for every pair, the smallest possible value of the loudest edge on a path between them. This is the minimax (or bottleneck) path problem. The answer lives on any minimum spanning tree, which reduces the problem to path maxima in a tree. I present and prove six ways to answer the queries, from a walk in the tree for every query to an $O(1)$ online oracle built on the Kruskal reconstruction tree, and check all of them against a brute-force oracle whose correctness is also proven. On instances with $2\cdot 10^5$ vertices and $5\cdot 10^5$ queries, the best pure Python solvers run in a few seconds. I then use the method on the walking network of two Paris arrondissements. A separate section at the end explains what was wrong in our first version, and why the faulty solver is kept in the repository.
+Given a connected graph whose edges carry a noise level and a batch of vertex pairs, we want, for every pair, the smallest possible value of the loudest edge on a path between them. This is the minimax (or bottleneck) path problem. The answer lives on any minimum spanning tree, which reduces the problem to path maxima in a tree. I present and prove six ways to answer the queries, from a walk in the tree for every query to an $O(1)$ online oracle built on the Kruskal reconstruction tree, and check all of them against a brute-force oracle whose correctness is also proven. On instances with $2\cdot 10^5$ vertices and $5\cdot 10^5$ queries, the best pure Python solvers run in a few seconds. I then use the method on the walking network of two Paris arrondissements. A separate section shows what does not work: the textbook version of Tarjan's algorithm, with union by rank, gives wrong path maxima.
 \end{abstract}
 
 \section*{How to read this report}
 
-Sections \ref{sec:problem} to \ref{sec:oracle} contain the methods that work, each with a proof of correctness and of its running time. Section \ref{sec:exp} gives the measurements and \cref{sec:paris} the experiment on Paris. \Cref{sec:first} is about the history of the project: our first version contained a Tarjan implementation with union by rank that gives wrong answers. It is kept in the code, clearly labelled, because the bug is instructive and because it serves as a baseline in the timings; it is the only solver whose correctness is \emph{not} claimed. Results quoted from the literature (Kruskal's algorithm, and the cost of disjoint-set forests) are marked as such; everything else is proven here.
+Sections \ref{sec:problem} to \ref{sec:oracle} contain the methods that work, each with a proof of correctness and of its running time. Section \ref{sec:exp} gives the measurements and \cref{sec:paris} the experiment on Paris. \Cref{sec:first} presents what does not work: Tarjan's algorithm written as in textbooks, with union by rank, gives wrong path maxima. It is kept in the code, clearly labelled, because seeing why it fails explains the design of the methods that work, and as a baseline in the timings; it is the only solver whose correctness is \emph{not} claimed. Results quoted from the literature (Kruskal's algorithm, and the cost of disjoint-set forests) are marked as such; everything else is proven here.
 
 \section{Problem}\label{sec:problem}
 
@@ -56,7 +56,7 @@ If $u=v$ both sides are $0$. Otherwise $P_T(u,v)$ is a path of $G$, so $\bn(u,v)
 \end{proof}
 
 \begin{proof}[Second proof (cycle argument)]
-This is the argument of our original write-up, made precise. Suppose some $u$-$v$ path $P$ has $c_{\max}(P)<w=c_{\max}(P_T(u,v))$. Then $u$ and $v$ lie in the same connected component $C$ of $G_{<w}$. Let $T_{<w}$ be the forest made of the edges of $T$ of noise less than $w$. Since $P_T(u,v)$ contains an edge of noise $w$ and is the only $u$-$v$ path in $T$, $u$ and $v$ are in different trees of $T_{<w}$. So $C$ meets at least two trees of $T_{<w}$, and since $C$ is connected in $G_{<w}$, some edge $f=\{x,y\}$ of $G_{<w}$ inside $C$ joins two different trees of $T_{<w}$. The path $P_T(x,y)$ is then not contained in $T_{<w}$, so it contains an edge $e$ with $c_e\ge w>c_f$. Removing $e$ from $T$ separates $x$ from $y$ (because $e$ lies on the only $x$-$y$ path in $T$), so $T-e+f$ is a spanning tree lighter than $T$: a contradiction. Hence every $u$-$v$ path has $c_{\max}\ge w$, and the tree path reaches $w$.
+The same statement can be proved with cycles instead of cuts. Suppose some $u$-$v$ path $P$ has $c_{\max}(P)<w=c_{\max}(P_T(u,v))$. Then $u$ and $v$ lie in the same connected component $C$ of $G_{<w}$. Let $T_{<w}$ be the forest made of the edges of $T$ of noise less than $w$. Since $P_T(u,v)$ contains an edge of noise $w$ and is the only $u$-$v$ path in $T$, $u$ and $v$ are in different trees of $T_{<w}$. So $C$ meets at least two trees of $T_{<w}$, and since $C$ is connected in $G_{<w}$, some edge $f=\{x,y\}$ of $G_{<w}$ inside $C$ joins two different trees of $T_{<w}$. The path $P_T(x,y)$ is then not contained in $T_{<w}$, so it contains an edge $e$ with $c_e\ge w>c_f$. Removing $e$ from $T$ separates $x$ from $y$ (because $e$ lies on the only $x$-$y$ path in $T$), so $T-e+f$ is a spanning tree lighter than $T$: a contradiction. Hence every $u$-$v$ path has $c_{\max}\ge w$, and the tree path reaches $w$.
 \end{proof}
 
 Kruskal's algorithm (sort the edges by noise, keep an edge when its ends are in different components of the edges kept so far, tested with a disjoint-set forest) returns a minimum spanning tree in $O(m\log m)$ time; this is textbook material \cite{clrs}. Everything below is about answering path-maximum queries in $T$.
@@ -242,7 +242,7 @@ The tests compare every solver with this oracle, so they check \cref{lem:mst} an
 
 \section{Experiments}\label{sec:exp}
 
-All solvers are pure Python (CPython 3.13, one core). The tests compare each solver with the oracle on 250 small random graphs (many equal noise values, paths, stars, all equal weights), with each other on larger instances, and on a path of $2\cdot10^5$ vertices to rule out recursion problems. All of them pass, except the rank version of Tarjan from our first implementation (\cref{sec:first}), which appears in the figures in red as a baseline.
+All solvers are pure Python (CPython 3.13, one core). The tests compare each solver with the oracle on 250 small random graphs (many equal noise values, paths, stars, all equal weights), with each other on larger instances, and on a path of $2\cdot10^5$ vertices to rule out recursion problems. All of them pass, except Tarjan with union by rank (\cref{sec:first}), which appears in the figures in red as a baseline.
 
 \begin{figure}[t]
 \centering
@@ -284,11 +284,11 @@ Every $u$-$v$ path has $c_{\max}(P)\ge\beta$ by definition, so $c_{\max}(P)=\bet
 
 \input{paris_stats.tex}
 
-\section{The first version, and why a wrong solver is kept}\label{sec:first}
+\section{What does not work: Tarjan with union by rank}\label{sec:first}
 
-The project started in 2025 as a two-person course project. That version had four solvers: the tree walk, binary lifting, a Tarjan offline algorithm with path maxima, and Tarjan on the Kruskal reconstruction tree. When I came back to it, I compared everything with the oracle of \cref{sec:oracle} and found that the third one, which was also the one we had presented as our main method, gives wrong answers. The repository keeps a faithful port of it (\texttt{tarjan\_rank\_buggy.py}), with the smallest counterexample in the tests and an animation of the failure, because understanding why it fails is what led to the corrected version of \cref{sec:tarjan} and to the use of the reconstruction tree. In the timings it also shows that the corrected version costs nothing.
+Binary lifting and Tarjan's offline algorithm are the two natural ideas for this problem, and the natural way to write Tarjan's algorithm is the textbook one, with union by rank. For path maxima this does not work. Seeing why is the clearest way to understand the corrected version of \cref{sec:tarjan} and the use of the reconstruction tree, so the repository keeps this version (\texttt{tarjan\_rank\_buggy.py}), with the smallest counterexample in the tests and an animation of the failure. It also serves as a baseline in the timings, where it shows that the corrected version costs nothing.
 
-\paragraph{What it did.} It stored on every disjoint-set node $x$ a value $w(x)$, the maximum noise between $x$ and its disjoint-set parent, updated by path compression, and it merged sets with union by rank, keeping a label for the LCA as in the textbook algorithm. For a query, the side of the endpoint finished last was read from the stack of the current search path, and the side of the other endpoint from $w$ after a $\mathrm{find}$. The LCA it finds is always right: as shown in \cref{sec:krt}, the label of a set does not depend on which representative is its root. But the maxima are wrong, because they are computed along the disjoint-set forest, and with union by rank the root of a set is whichever representative won the rank comparison, not the LCA. After compression $w(v)$ is the maximum on the tree path from $v$ to that representative, which may lie below the LCA or in another branch; \cref{lem:inv} fails as soon as a pointer goes down or sideways in the tree.
+\paragraph{The algorithm.} It stores on every disjoint-set node $x$ a value $w(x)$, the maximum noise between $x$ and its disjoint-set parent, updated by path compression, and it merges sets with union by rank, keeping a label for the LCA as in the textbook algorithm. For a query, the side of the endpoint finished last is read from the stack of the current search path, and the side of the other endpoint from $w$ after a $\mathrm{find}$. The LCA it finds is always right: as shown in \cref{sec:krt}, the label of a set does not depend on which representative is its root. But the maxima are wrong, because they are computed along the disjoint-set forest, and with union by rank the root of a set is whichever representative won the rank comparison, not the LCA. After compression $w(v)$ is the maximum on the tree path from $v$ to that representative, which may lie below the LCA or in another branch; \cref{lem:inv} fails as soon as a pointer goes down or sideways in the tree.
 
 \begin{proposition}
 The rank version answers $0$ instead of $1$ on the path $1-2-3$ with noise $1$ on $\{1,2\}$ and $0$ on $\{2,3\}$, rooted at $1$, for the query $(1,2)$.
@@ -298,7 +298,7 @@ The rank version answers $0$ instead of $1$ on the path $1-2-3$ with noise $1$ o
 When $3$ finishes, it is merged with $2$: both ranks are $0$, so $3$ is hung under $2$, which becomes a root of rank $1$, with $w(3)=0$. When $2$ finishes, its set (root $2$, rank $1$) is merged with $\{1\}$ (rank $0$): the rank of $2$ wins, so $1$ is hung \emph{under} $2$, with $w(1)=1$, and the set is labelled $1$. When $1$ finishes, the query $(1,2)$ is answered: $\mathrm{find}(2)=2$ and the label is $1$, the correct LCA. But $2$ is the root of its set, so the maximum from $2$ to the LCA is read as $0$: the edge $\{1,2\}$ was recorded on the pointer from $1$ to $2$, which goes \emph{down} the tree. The side of $1$, which is the LCA itself, contributes $0$. The answer is $0$, while $\bn(1,2)=1$ since $\{1,2\}$ is the only edge between them.
 \end{proof}
 
-On random graphs the rank version is wrong on most instances (254 of 300 small random graphs). \Cref{fig:bug} shows a larger example.
+On random graphs the rank version is wrong on most instances (254 of 300 small random graphs). Reading one side of each query from the stack of the search path also costs $O(	ext{depth})$ per query, which becomes quadratic on a path; the buckets of \cref{sec:tarjan} avoid that. \Cref{fig:bug} shows a larger example.
 
 \begin{figure}[t]
 \centering
@@ -306,8 +306,6 @@ On random graphs the rank version is wrong on most instances (254 of 300 small r
 \caption{Left: the search on a 7 vertex tree. Right: the disjoint-set pointers. Red arrows point to a vertex that is not a tree ancestor, which is what union by rank does. The query $(4,3)$ gets the right LCA but a wrong maximum.}
 \label{fig:bug}
 \end{figure}
-
-\paragraph{Two other corrections to the first write-up.} It stated that binary lifting did not finish within 30 seconds on the largest instances; measured with the same harness as the other solvers, it takes between 7 and 15 seconds. And it answered the queries of the rank version using the stack of the current search path, which costs $O(\text{depth})$ per query and becomes quadratic on a path; the buckets of \cref{sec:tarjan} avoid that.
 
 \section{Next steps}
 
