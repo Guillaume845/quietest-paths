@@ -4,7 +4,6 @@ arrondissements, with the noise of the official strategic noise map of Paris
 
 Produces:
   figures/paris_route.png      one walk, three routes compared
-  figures/paris_tradeoff.png   noise saved vs extra distance, over many walks
   figures/paris_islands.png    the network keeping only streets below 70 dB
   docs/data/paris.json         the graph for the interactive page
   results/paris_stats.json     the numbers quoted in the README
@@ -178,22 +177,6 @@ def main():
         saved.append(max(noise[(x, y)] for x, y in zip(s_path, s_path[1:])) - planner.bottleneck(a, b))
         detours.append(100 * (q_len / s_len - 1))
 
-    fig, ax = plt.subplots(figsize=(7.5, 4.6), dpi=110)
-    groups = sorted(set(saved))
-    counts = [sum(x == g for x in saved) for g in groups]
-    med = [sorted(d for x, d in zip(saved, detours) if x == g)[sum(x == g for x in saved) // 2] for g in groups]
-    bars = ax.bar([str(g) if g else "0" for g in groups], counts, color=BLUE, width=0.6)
-    for bar, k, m in zip(bars, counts, med):
-        ax.annotate(f"{k} walks\nmedian detour {m:.0f}%", (bar.get_x() + bar.get_width() / 2, k),
-                    xytext=(0, 4), textcoords="offset points", ha="center", va="bottom", fontsize=10)
-    ax.set_xlabel("dB avoided on the loudest street, compared with the shortest route")
-    ax.set_ylabel("number of walks")
-    ax.set_ylim(0, max(counts) * 1.25)
-    ax.set_title("400 random walks of more than 800 m", fontsize=13)
-    ax.spines[["top", "right"]].set_visible(False)
-    fig.tight_layout()
-    fig.savefig(ROOT / "figures" / "paris_tradeoff.png")
-    plt.close(fig)
 
     # 3. the network cut at each noise threshold (horizontal cuts of the KRT)
     from collections import Counter
