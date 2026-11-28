@@ -1,0 +1,8 @@
+# The solvers themselves are pure Python with no dependency.
+# These are for the tests, figures, animations and the Paris example.
+numpy
+matplotlib>=3.7
+pillow
+pytest
+osmnx>=1.9
+networkx

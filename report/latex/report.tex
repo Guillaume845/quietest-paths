@@ -1,0 +1,170 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage[capitalize]{cleveref}
+\hypersetup{colorlinks=true, linkcolor=blue!50!black, urlcolor=blue!50!black, citecolor=blue!50!black}
+
+\newtheorem{lemma}{Lemma}
+\newtheorem{proposition}{Proposition}
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}
+\theoremstyle{remark}
+\newtheorem*{remark}{Remark}
+
+\newcommand{\bn}{\beta}
+
+\title{Quietest Paths: Minimax Queries on Large Graphs\\[4pt]
+\large From a naive tree walk to Kruskal reconstruction trees}
+\author{Guillaume Henrotte\\ \small École polytechnique}
+\date{\small 2026\\[2pt] Started in 2025 with Kristen Boitier in INF421, the algorithms course of Benjamin Doerr\\ at École polytechnique (problem statement by Patrick Loiseau)}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Given a connected graph whose edges carry a noise level and a batch of vertex pairs, we want, for every pair, the smallest possible value of the loudest edge on a path between them. This is the minimax (or bottleneck) path problem. The answer lives on any minimum spanning tree, which reduces the problem to path maxima in a tree. I compare seven ways to answer the queries, from a walk in the tree for every query to an $O(1)$ online oracle built on the Kruskal reconstruction tree. I also explain a bug in our first offline Tarjan implementation (union by rank silently breaks the path maxima) and test everything against a brute-force oracle. On instances with $2\cdot 10^5$ vertices and $5\cdot 10^5$ queries, the best pure Python solvers run in a few seconds. Finally, I run the method on the walking network of two Paris arrondissements, with noise guessed from street types.
+\end{abstract}
+
+\section{Problem}
+
+Let $G=(V,E)$ be a connected undirected graph with $n$ vertices and $m$ edges, and $c:E\to\mathbb{N}$ a noise level. For a path $P$, let $c_{\max}(P)=\max_{e\in P} c_e$ (and $0$ for the empty path). For a query $(u,v)$ we want
+\[
+\bn(u,v) \;=\; \min_{P:\,u\leadsto v}\; c_{\max}(P).
+\]
+The instances have up to $n=2\cdot10^5$, $m=3\cdot10^5$ and $q=5\cdot10^5$ queries, with a 30 second budget.
+
+\section{A spanning tree is enough}
+
+\begin{lemma}\label{lem:mst}
+Let $T$ be any minimum spanning tree of $G$ and $P_T(u,v)$ the unique $u$-$v$ path in $T$. Then $\bn(u,v)=c_{\max}(P_T(u,v))$.
+\end{lemma}
+
+\begin{proof}
+$P_T(u,v)$ is a path of $G$, so $\bn(u,v)\le c_{\max}(P_T(u,v))$. Conversely, let $e^\ast$ be an edge of $P_T(u,v)$ with $c_{e^\ast}=w=c_{\max}(P_T(u,v))$. Removing $e^\ast$ splits $T$ into two trees, $A\ni u$ and $B\ni v$. Any $u$-$v$ path $P$ in $G$ must use an edge $f$ with one end in $A$ and the other in $B$. If $c_f<w$, then $T-e^\ast+f$ would be a spanning tree lighter than $T$, a contradiction. So $c_{\max}(P)\ge c_f\ge w$ for every $P$, and $\bn(u,v)\ge w$.
+\end{proof}
+
+Computing $T$ with Kruskal costs $O(m\log m)$. Everything below is about answering path-maximum queries in $T$.
+
+\section{Seven solvers}
+
+\paragraph{v1: walk the tree.} A DFS from $u$ in $T$ until $v$ is found, carrying the running maximum. $O(n)$ per query.
+
+\paragraph{v2: binary lifting.} Root $T$ at vertex 1. For every vertex $x$ and $k<\lceil\log_2 n\rceil$, store the ancestor $\mathrm{up}_k(x)$ at distance $2^k$ and the maximum $\mu_k(x)$ on the way, using $\mathrm{up}_k(x)=\mathrm{up}_{k-1}(\mathrm{up}_{k-1}(x))$ and $\mu_k(x)=\max(\mu_{k-1}(x),\mu_{k-1}(\mathrm{up}_{k-1}(x)))$. A query lifts the deeper endpoint to the depth of the other (one jump per bit of the depth difference), then lifts both while their ancestors differ. Preprocessing $O(n\log n)$, query $O(\log n)$, online.
+
+\paragraph{v3: Tarjan's offline LCA with a weighted disjoint-set forest.} See \cref{sec:tarjan}.
+
+\paragraph{KRT + Tarjan and KRT + sparse table.} See \cref{sec:krt}.
+
+\paragraph{Small-to-large.} See \cref{sec:stl}.
+
+\paragraph{Reference oracle.} For the tests only: a Dijkstra in which the length of a path is its loudest edge, run on $G$ itself (not on $T$), so that agreement with it checks \cref{lem:mst} numerically instead of assuming it.
+
+\section{Tarjan, and the bug}\label{sec:tarjan}
+
+Tarjan's offline algorithm \cite{tarjan1979} runs a DFS on the rooted tree. When the DFS leaves a vertex, the vertex is merged into the set of its parent; the representative of each set remembers the lowest vertex of the set whose subtree is still being explored (its \emph{ancestor}). When the DFS finishes $u$ and $v$ is already finished, $\mathrm{LCA}(u,v)$ is the ancestor of $v$'s set.
+
+To get path maxima, we stored on every disjoint-set node $x$ a value $w(x)$, the maximum noise between $x$ and its disjoint-set parent, updated by path compression. Our first version used union by rank. It finds the LCA correctly, but the maxima are wrong: with union by rank, the root of a set is \emph{not} the LCA but whichever representative won the rank comparison, so after compression $w(v)$ is the maximum from $v$ to that representative. The smallest failing instance is a path $1 - 2 - 3$ with noise $1$ on $\{1,2\}$ and $0$ on $\{2,3\}$, rooted at 1: when $3$ is merged into $2$, the ranks are equal and $3$ becomes the root; when $\{2,3\}$ is merged into $1$, the rank of $3$ wins and $1$ is hung \emph{under} $3$. The query $(1,2)$ then returns $0$ instead of $1$. On random graphs the rank version is wrong for most instances (\cref{fig:bug}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\linewidth]{../../figures/tarjan_bug.png}
+\caption{Left: the DFS on a 7 vertex tree. Right: the disjoint-set pointers. Red arrows point to a vertex that is not a tree ancestor, which is exactly what union by rank does. The query $(4,3)$ gets the right LCA but a wrong maximum.}
+\label{fig:bug}
+\end{figure}
+
+\paragraph{The fix.} Always link a finished vertex $x$ under its tree parent $p(x)$, with $w(x)=c_{\{x,p(x)\}}$ (no rank). Then every disjoint-set pointer goes from a vertex to one of its tree ancestors, and path compression keeps the invariant ``$w(x)$ is the maximum on the tree path from $x$ to its disjoint-set parent''. While the DFS is inside $\ell$, the root of the set of any finished $y$ in the subtree of $\ell$ is the lowest unfinished ancestor of $y$.
+
+Each query is then processed in two steps. When the second endpoint finishes, $\mathrm{find}$ of the other endpoint returns $\ell=\mathrm{LCA}(u,v)$ and the query is stored in a bucket at $\ell$. When the DFS finishes $\ell$ itself, all of its children have been linked under it, so after $\mathrm{find}(u)$ and $\mathrm{find}(v)$ the values $w(u)$ and $w(v)$ are the maxima from $u$ and $v$ up to $\ell$, and $\bn(u,v)=\max(w(u),w(v))$.
+
+Without union by rank, path compression alone gives $O(\log n)$ amortized per operation in the worst case \cite{tarjan1984}. In our original write-up we used the stack of the current DFS path instead of the bucket for the $u$ side, which costs $O(\text{depth})$ per query and becomes quadratic on a path; the bucket avoids that.
+
+\section{Kruskal reconstruction trees}\label{sec:krt}
+
+\begin{definition}
+Run Kruskal on $G$. Start with the $n$ vertices as leaves. Whenever an edge of noise $c$ joins two components, create a new node of value $c$ whose children are the nodes currently standing for the two components; the new node now stands for the merged component. The result is a full binary tree $K$ with $n$ leaves and $n-1$ internal nodes, the \emph{Kruskal reconstruction tree} (KRT).
+\end{definition}
+
+Since Kruskal scans edges in nondecreasing order, values never decrease from a node to its parent (heap order).
+
+\begin{lemma}\label{lem:krt}
+For all $u\neq v$, $\bn(u,v)=\mathrm{val}\bigl(\mathrm{LCA}_K(u,v)\bigr)$.
+\end{lemma}
+
+\begin{proof}
+Let $x=\mathrm{LCA}_K(u,v)$, created when Kruskal processed an edge of noise $c=\mathrm{val}(x)$. The two children of $x$ are the components containing $u$ and $v$ just before, so $u$ and $v$ were disconnected in the graph of the edges processed so far. This graph contains every edge of noise $<c$, so every $u$-$v$ path uses an edge of noise $\ge c$. Right after, $u$ and $v$ are connected by processed edges, all of noise $\le c$. Hence $\bn(u,v)=c$.
+\end{proof}
+
+The bottleneck problem has become a pure LCA problem, so the issue of \cref{sec:tarjan} disappears: textbook Tarjan with union by rank on $K$ gives $O((n+q)\,\alpha(n))$ after sorting the edges.
+
+\paragraph{An $O(1)$ online oracle.} List the nodes of $K$ in in-order. Because $K$ is a full binary tree, leaves and internal nodes alternate: $\ell_1, g_1, \ell_2, g_2,\dots,g_{n-1},\ell_n$.
+
+\begin{proposition}\label{prop:rmq}
+If $u=\ell_i$ and $v=\ell_j$ with $i<j$, then $\bn(u,v)=\max\{\mathrm{val}(g_i),\dots,\mathrm{val}(g_{j-1})\}$.
+\end{proposition}
+
+\begin{proof}
+The in-order of a subtree is a contiguous block. Let $x=\mathrm{LCA}_K(u,v)$: $u$ is in its left subtree and $v$ in its right one, so $x$ appears between them, and every node between them belongs to the block of $x$, hence to the subtree of $x$. By heap order these nodes have values at most $\mathrm{val}(x)$. Conclude with \cref{lem:krt}.
+\end{proof}
+
+A sparse table on the $n-1$ numbers $\mathrm{val}(g_k)$ answers range maxima in $O(1)$ after $O(n\log n)$ preprocessing, and the queries may arrive online. (The same sequence can be produced without building $K$: keep each component as a linked list of its vertices and, when two components merge with an edge of noise $c$, concatenate the lists and write $c$ at the junction.)
+
+\section{Answering during Kruskal: small-to-large}\label{sec:stl}
+
+\Cref{lem:krt} also says that $\bn(u,v)$ is the noise of the edge whose insertion first connects $u$ and $v$. So we can answer while Kruskal runs. Every component keeps the list of unanswered queries with one endpoint inside it. When an edge of noise $c$ merges components $S$ and $L$ with $|\text{list}(S)|\le|\text{list}(L)|$, we scan the list of $S$: queries whose other endpoint is in $L$ get answer $c$, the others are appended to the list of $L$. A query is moved only into a list at least twice as long as the one it came from, hence $O(\log q)$ times. Total cost $O(m\log m+q\log q)$, with nothing but lists and a disjoint-set forest.
+
+\section{Experiments}
+
+All solvers are pure Python (CPython 3.13, one core). The tests compare each solver with the oracle on 250 small random graphs (many equal noise values, paths, stars, all equal weights), with each other on larger instances, and on a path of $2\cdot10^5$ vertices to rule out recursion problems. All of them pass, except the rank version of Tarjan, which is kept on purpose.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{../../figures/runtime_official.png}
+\caption{Solving time on the ten instances used in the course (reading the input excluded). Hatched bars did not finish in 30 seconds.}
+\label{fig:official}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.62\linewidth]{../../figures/scaling.png}\\[4pt]
+\includegraphics[width=\linewidth]{../../figures/adversarial.png}
+\caption{Top: running time against $n$ on random graphs. Bottom: same size, different shapes. On a path the spanning tree has depth $n$.}
+\label{fig:scaling}
+\end{figure}
+
+\input{results_table.tex}
+
+\section{On a real map}
+
+I ran the planner on the OpenStreetMap walking network of the 5th and 6th arrondissements of Paris (\input{paris_size.tex}). OpenStreetMap has no noise data, so every street gets a noise level guessed from its type (primary road, residential street, footpath in a garden, and so on), and sidewalks and crossings inherit the level of the nearest road. These numbers are a proxy, not measurements.
+
+The spanning tree path is a valid quietest route but often a silly one, since the tree knows nothing about distance. A more useful answer is the shortest route among those whose loudest street equals $\bn(u,v)$: compute $\bn(u,v)$ with the oracle, then run Dijkstra on lengths using only streets of noise at most $\bn(u,v)$ (\cref{fig:paris}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\linewidth]{../../figures/paris_route.png}
+\caption{Three routes between two landmarks. Noise is estimated from street types.}
+\label{fig:paris}
+\end{figure}
+
+\input{paris_stats.tex}
+
+\section{Next steps}
+
+The Paris experiment would need measured noise maps (Bruitparif publishes some) instead of my street-type estimates, and a criterion that trades distance against noise exposure, for instance the Pareto front of length and worst noise. Everything here is single-threaded pure Python; a C++ implementation would change the absolute times but, I expect, not the ranking of the methods.
+
+\begin{thebibliography}{9}
+\bibitem{pollack1960} M.~Pollack. The maximum capacity through a network. \emph{Operations Research}, 8(5):733--736, 1960.
+\bibitem{tarjan1979} R.~E.~Tarjan. Applications of path compression on balanced trees. \emph{Journal of the ACM}, 26(4):690--715, 1979.
+\bibitem{tarjan1984} R.~E.~Tarjan and J.~van Leeuwen. Worst-case analysis of set union algorithms. \emph{Journal of the ACM}, 31(2):245--281, 1984.
+\bibitem{bender2000} M.~A.~Bender and M.~Farach-Colton. The LCA problem revisited. In \emph{LATIN 2000}, LNCS 1776, pages 88--94, 2000.
+\bibitem{hu1961} T.~C.~Hu. The maximum capacity route problem. \emph{Operations Research}, 9(6):898--900, 1961.
+\end{thebibliography}
+
+\end{document}

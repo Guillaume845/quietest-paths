@@ -1,0 +1,33 @@
+\begin{table}[t]\centering\small
+\begin{tabular}{lrrrrrrrrrr}
+\toprule
+ & 0 & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8 & 9 \\
+\midrule
+v1 naive walk & 0.00 & 0.00 & N/A & N/A & N/A & N/A & N/A & N/A & N/A & N/A \\
+v2 binary lifting & 0.00 & 0.00 & 2.60 & 11.27 & 9.93 & 7.07 & 12.30 & 14.47 & 10.72 & 11.48 \\
+v3 Tarjan, fixed & 0.00 & 0.00 & 2.06 & 7.39 & 5.95 & 5.24 & 8.87 & 8.56 & 6.97 & 6.30 \\
+v3 Tarjan + rank & 0.00$^\ast$ & 0.00$^\ast$ & 2.20$^\ast$ & 6.93$^\ast$ & 5.75$^\ast$ & 7.35$^\ast$ & 9.60$^\ast$ & 12.99$^\ast$ & 10.04$^\ast$ & 6.58$^\ast$ \\
+KRT + Tarjan & 0.00 & 0.00 & 1.59 & 3.98 & 2.86 & 4.84 & 8.03 & 6.05 & 4.03 & 4.72 \\
+small-to-large & 0.00 & 0.00 & 1.26 & 5.18 & 5.74 & 3.43 & 8.66 & 5.49 & 4.69 & 5.06 \\
+KRT + sparse table & 0.00 & 0.00 & 1.08 & 1.73 & 2.52 & 3.29 & 4.68 & 5.92 & 3.08 & 2.97 \\
+\bottomrule
+\end{tabular}
+\caption{Solving time in seconds on the official instances 0 to 9 (N/A: over 30 s). $^\ast$: wrong answers.}\label{tab:official}
+\end{table}
+
+\begin{table}[t]\centering\small
+\begin{tabular}{lrrrr}
+\toprule
+ & random & path & star & equal \\
+\midrule
+v1 naive walk & N/A & N/A & N/A & N/A \\
+v2 binary lifting & 10.63 & 6.97 & 6.66 & 8.90 \\
+v3 Tarjan, fixed & 8.02 & 7.59 & 4.89 & 4.55 \\
+v3 Tarjan + rank & 9.78$^\ast$ & 3.49$^\ast$ & 3.59 & 5.51$^\ast$ \\
+KRT + Tarjan & 5.43 & 3.44 & 2.41 & 2.75 \\
+small-to-large & 5.75 & 11.04 & 2.46 & 3.69 \\
+KRT + sparse table & 3.89 & 1.77 & 2.31 & 2.49 \\
+\bottomrule
+\end{tabular}
+\caption{Solving time in seconds for $n=2\cdot10^5$, $q=5\cdot10^5$, and $m=3\cdot10^5$ (random, equal) or $m=n-1$ (path, star: the graph is the tree). $^\ast$: wrong answers.}\label{tab:adv}
+\end{table}

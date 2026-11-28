@@ -1,0 +1,31 @@
+{
+  "graph": {
+    "intersections": 4753,
+    "segments": 6766
+  },
+  "example": {
+    "from": "Jardin des Plantes",
+    "to": "Saint-Michel",
+    "routes": {
+      "shortest": {
+        "length_m": 1870,
+        "loudest_db": 74
+      },
+      "quietest (shortest among the quietest)": {
+        "length_m": 2291,
+        "loudest_db": 54
+      },
+      "spanning tree path": {
+        "length_m": 2656,
+        "loudest_db": 54
+      }
+    }
+  },
+  "random_walks": {
+    "count": 400,
+    "share_quieter": 0.853,
+    "median_db_saved": 8,
+    "median_extra_distance_pct": 43.2,
+    "p90_extra_distance_pct": 177.5
+  }
+}
