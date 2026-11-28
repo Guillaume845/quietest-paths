@@ -8,3 +8,7 @@ Nothing in this folder is committed.
   `benchmarks/run_benchmarks.py official` will use them; otherwise it falls back
   to random instances of the same sizes (`quietest_paths.generate`).
 - `paris/`: OpenStreetMap download cache, created by `simulation/paris.py`.
+- `paris/noise_map/`: polygons of the strategic noise map of Paris (road
+  traffic, Lden, 2022, Bruitparif, published by the DRIEAT Ile-de-France under
+  the Licence Ouverte 2.0), downloaded from the public WFS service by
+  `simulation/noise_map.py` (about 18 MB).

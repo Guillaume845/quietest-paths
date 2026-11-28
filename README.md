@@ -73,17 +73,23 @@ The shape of the tree matters more than I expected. On a path of 200 000 vertice
 
 ## On a real map
 
-I also wanted to try the method on real streets. I took the OpenStreetMap walking network of the 5th and 6th arrondissements of Paris (4 753 intersections, 6 766 segments). OpenStreetMap has no noise measurements, so I gave each street a noise level guessed from its type: around 74 dB for a primary road, 57 for a residential street, 45 for a footpath in a garden. Sidewalks and crossings take the level of the road they are next to. These values are an approximation I chose, not measurements.
+I also wanted to try the method on real streets. I took the OpenStreetMap walking network of the 5th and 6th arrondissements of Paris (4 753 intersections, 6 766 segments) and the official strategic noise map of Paris for road traffic (2022, Lden indicator, produced by Bruitparif). That map is modelled from traffic data, as the European noise directive requires, rather than read from microphones, and it comes in 5 dB classes: below 55, 55-60, and so on up to 75 dB or more. Each street segment gets the class of its loudest point, sampled every 5 m and leaving out the first and last 5 m, so that a quiet street is not counted as loud only because it ends on a boulevard.
+
+Before using the map, I had guessed a noise level from the type of each street (primary road, residential street, path in a garden...). Those guesses fall in the same class as the map for only 40% of the segments, which is why the map is worth the extra step.
 
 The tree path is a correct answer, but often a strange route, since the spanning tree ignores distances. What makes more sense for a walk is the shortest route among those whose loudest street equals $\beta(u,v)$. I get $\beta(u,v)$ from the reconstruction tree, then run Dijkstra on lengths using only the streets that are not louder than that.
 
-![Three routes from the Jardin des Plantes to Saint-Michel](figures/paris_route.png)
+![Three routes from the Panthéon to Saint-Germain-des-Prés](figures/paris_route.png)
 
-From the Jardin des Plantes to Saint-Michel, the shortest route (1.87 km) goes along a street estimated at 74 dB. The quietest route follows the river bank along the Seine and never goes above 54 dB, for 2.29 km. The tree path has the same loudest street but is 2.66 km long.
+From the Panthéon to Saint-Germain-des-Prés, the shortest route (1.58 km) reaches the 75 dB class. Shifting it by a few streets keeps it in the 70-75 dB class for 1.59 km. The tree path has the same loudest class but is 3.41 km long.
 
-![Noise avoided against extra distance](figures/paris_tradeoff.png)
+That example is about as good as it gets. Over 400 random walks longer than 800 m, the quiet route avoids a louder class in only 29% of cases, and always by a single class; the other 71% cannot do better than the shortest route. The reason is visible on the reconstruction tree, cut at a given threshold:
 
-Over 400 random walks longer than 800 m, the quiet route is strictly quieter than the shortest one in 85% of cases, with a median gain of 8 dB on the loudest street. The extra distance is large, though: 43% in the median, and more than 175% for the worst 10% of walks. Since minimax only looks at the single worst street, it is a rather crude criterion for real walks.
+![The walking network keeping only streets below 70 dB](figures/paris_islands.png)
+
+Below 70 dB, the network falls apart into separate islands bounded by the boulevards and the quays, and only 14% of pairs of points can still be joined. Below 75 dB, 97% can. So for almost any walk across these two arrondissements, the bottleneck is a 70-75 dB axis that has to be crossed or followed, and minimax cannot see the difference between crossing it once and walking along it for a kilometre.
+
+![Noise avoided over 400 random walks](figures/paris_tradeoff.png)
 
 ## What does not work: Tarjan with union by rank
 
@@ -99,7 +105,7 @@ The fix is the one described above: drop union by rank and always link a finishe
 
 ## Next steps
 
-To make the Paris part useful, I would replace my street-type estimates with a measured noise map (Bruitparif publishes some for Paris). I would also use a criterion that balances distance and noise exposure, for example the Pareto front between length and worst noise, instead of pure minimax. Everything here is single-threaded pure Python, partly so that it runs in the browser; a C++ version would change the absolute times but probably not the ranking.
+The Paris results point to the natural next criterion: the length of the route spent above a given level (for instance 65 dB), or the Pareto front between that exposure and the total length, instead of the single loudest street. Everything here is single-threaded pure Python, partly so that it runs in the browser; a C++ version would change the absolute times but probably not the ranking.
 
 ## Reproduce
 
@@ -137,7 +143,7 @@ results/              raw timings and statistics behind the figures
 
 ## Credits and references
 
-This started as a project with Kristen Boitier for INF421, the algorithms course taught by Benjamin Doerr at École polytechnique; the problem statement was written by Patrick Loiseau. The first versions (tree walk, binary lifting, Tarjan with rank, reconstruction tree with Tarjan) were written together. The rewrite, the corrected Tarjan, the sparse table, small-to-large, the proofs in their current form, the tests, the benchmarks, the animations, the Paris part and the web page are mine. Street data © OpenStreetMap contributors (ODbL).
+This started as a project with Kristen Boitier for INF421, the algorithms course taught by Benjamin Doerr at École polytechnique; the problem statement was written by Patrick Loiseau. The first versions (tree walk, binary lifting, Tarjan with rank, reconstruction tree with Tarjan) were written together. The rewrite, the corrected Tarjan, the sparse table, small-to-large, the proofs in their current form, the tests, the benchmarks, the animations, the Paris part and the web page are mine. Street data © OpenStreetMap contributors (ODbL). Noise data: strategic noise map of Paris, road traffic, Lden, 2022, by Bruitparif, published by the DRIEAT Île-de-France on data.gouv.fr under the Licence Ouverte 2.0.
 
 - M. Pollack, *The maximum capacity through a network*, Operations Research, 1960.
 - R. E. Tarjan, *Applications of path compression on balanced trees*, Journal of the ACM, 1979.

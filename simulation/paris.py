@@ -1,11 +1,12 @@
-"""The walking network of two Paris arrondissements, with a noise estimate.
+"""The walking network of two Paris arrondissements, with a noise level per street.
 
 Street geometry comes from OpenStreetMap (through osmnx) and is downloaded
-once into ``data/paris/``. OpenStreetMap has no noise measurements, so each
-street gets a noise level *guessed from its type*: a primary road is loud, a
-residential street less so, a path in a garden is quiet. These numbers are a
-rough proxy chosen by hand, in dB, not measurements. They are only meant to
-put the algorithms on a real street network.
+once into ``data/paris/``. The noise of each street comes from the official
+strategic noise map of Paris (see ``noise_map.py``).
+
+For comparison, ``type_noise`` gives the rough estimate used before the map
+was plugged in: a level guessed from the type of the street (a primary road
+is loud, a path in a garden is quiet), chosen by hand.
 
 Sidewalks and crossings mapped as separate footways are as loud as the road
 they follow or cross, so they inherit the noise of the nearest road segment
@@ -78,15 +79,16 @@ def assign_noise(coords, raw, roads):
     return noise
 
 
-def load_paris():
+def load_paris(source="map"):
     """Return ``n, coords, edges`` with vertices 1..n, ``coords[i] = (lon, lat)``
     and edges ``(u, v, noise, length_in_metres)`` (one per pair of vertices,
-    keeping the quietest street if there are several)."""
+    keeping the quietest street if there are several). ``source`` is "map"
+    (strategic noise map) or "types" (estimate from the street types)."""
     CACHE.mkdir(parents=True, exist_ok=True)
     cached = CACHE / "walk_graph_raw.json"
     if cached.exists():
         data = json.loads(cached.read_text())
-        return _finish(data["n"], [tuple(c) if c else None for c in data["coords"]], data["raw"], data["roads"])
+        return _finish(data["n"], [tuple(c) if c else None for c in data["coords"]], data["raw"], data["roads"], source)
 
     import networkx as nx
     import osmnx as ox
@@ -114,12 +116,19 @@ def load_paris():
                       round(drive.nodes[b]["x"], 6), round(drive.nodes[b]["y"], 6),
                       _first(data.get("highway")), round(float(data["length"]), 1)))
     cached.write_text(json.dumps({"n": n, "coords": coords, "raw": raw, "roads": roads}))
-    return _finish(n, coords, raw, roads)
+    return _finish(n, coords, raw, roads, source)
 
 
-def _finish(n, coords, raw, roads):
+def street_noise(coords, raw, roads, source):
+    if source == "map":
+        from noise_map import edge_noise
+        return edge_noise(coords, [(u, v) for u, v, *_ in raw])
+    return assign_noise(coords, raw, roads)
+
+
+def _finish(n, coords, raw, roads, source):
     best = {}
-    for (u, v, _, _, length), c in zip(raw, assign_noise(coords, raw, roads)):
+    for (u, v, _, _, length), c in zip(raw, street_noise(coords, raw, roads, source)):
         cand = (c, length)
         if (u, v) not in best or cand < best[(u, v)]:
             best[(u, v)] = cand

@@ -56,15 +56,30 @@ def main():
         f"{g['intersections']} intersections, {g['segments']} street segments", encoding="utf-8")
     r = ex["routes"]
     short, quiet, tree = r["shortest"], r["quietest (shortest among the quietest)"], r["spanning tree path"]
+    cmp_, isl = s["street_type_estimate_vs_map"], s["islands"]
+
+    def cls(x):
+        return x["loudest"].replace(" dB", "~dB")
+
     text = (
-        f"From {ex['from']} to {ex['to']}, the shortest route is {short['length_m']/1000:.2f} km long and its loudest "
-        f"street is at {short['loudest_db']} dB. The quietest route never goes above {quiet['loudest_db']} dB, "
-        f"for {quiet['length_m']/1000:.2f} km; the raw spanning tree path has the same loudest street but is "
-        f"{tree['length_m']/1000:.2f} km long.\n\n"
-        f"Over {rw['count']} random walks longer than 800 m, the quietest route is strictly quieter than the "
-        f"shortest one in {100*rw['share_quieter']:.0f}\\% of the cases, by a median of {rw['median_db_saved']} dB on "
-        f"the loudest street. The price is high: a median of {rw['median_extra_distance_pct']:.0f}\\% extra "
-        f"distance, and {rw['p90_extra_distance_pct']:.0f}\\% for the 10\\% worst cases. Minimax is a blunt criterion.\n")
+        f"Before using the map, I had guessed a level from the type of each street (primary road, residential "
+        f"street, path in a garden, and so on); those guesses fall in the same class as the map for only "
+        f"{100 * cmp_['same_class_share']:.0f}\\% of the segments (Spearman correlation "
+        f"{cmp_['spearman']:.2f}).\n\n"
+        f"From the {ex['from']} to {ex['to']} (\\cref{{fig:paris}}), the shortest route is {short['length_m']/1000:.2f}~km "
+        f"long and reaches the class {cls(short)}. The quietest route stays in the class {cls(quiet)}, for "
+        f"{quiet['length_m']/1000:.2f}~km; the raw spanning tree path has the same loudest class but is "
+        f"{tree['length_m']/1000:.2f}~km long.\n\n"
+        f"This example is about as good as it gets. Over {rw['count']} random walks longer than 800~m, the "
+        f"quietest route is in a lower class than the shortest one in only {100*rw['share_quieter']:.0f}\\% of "
+        f"the cases, always by one class, with a median detour of {rw['median_extra_distance_pct']:.0f}\\% over all "
+        f"walks. The reconstruction tree explains why. Cutting it at a threshold $t$ gives the components of "
+        f"$G_{{<t}}$: below 70~dB there are {isl['below 70 dB']['components']} of them and only "
+        f"{100*isl['below 70 dB']['share_of_connected_pairs']:.0f}\\% of the pairs of intersections are connected, "
+        f"while below 75~dB {100*isl['below 75 dB']['share_of_connected_pairs']:.0f}\\% are "
+        f"(\\cref{{fig:islands}}). The boulevards and the quays cut the area into islands, so almost every long walk "
+        f"has to cross or follow a 70-75~dB axis, and the minimax criterion cannot distinguish crossing it once "
+        f"from walking along it.\n")
     (LATEX / "paris_stats.tex").write_text(text, encoding="utf-8")
     print("tables written")
 
