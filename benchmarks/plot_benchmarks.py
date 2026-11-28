@@ -19,13 +19,13 @@ RESULTS, FIGURES = ROOT / "results", ROOT / "figures"
 LIMIT = 30.0
 
 LABELS = {
-    "naive": "v1 naive walk",
-    "binary-lifting": "v2 binary lifting",
-    "tarjan": "v3 Tarjan (fixed)",
-    "tarjan-rank-buggy": "v3 Tarjan + rank (wrong)",
+    "naive": "tree walk",
+    "binary-lifting": "binary lifting",
+    "tarjan": "offline Tarjan",
     "krt-tarjan": "KRT + Tarjan",
     "small-to-large": "small-to-large",
     "krt-sparse": "KRT + sparse table",
+    "tarjan-rank-buggy": "first version, union by rank (wrong)",
 }
 COLOURS = {
     "naive": "#9e9e9e", "binary-lifting": "#e9a03b", "tarjan": "#5c9e5c",

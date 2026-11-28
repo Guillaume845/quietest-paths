@@ -12,13 +12,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 LATEX = ROOT / "report" / "latex"
-ORDER = [("naive", "v1 naive walk", "$O(n)$ per query"),
-         ("binary-lifting", "v2 binary lifting", "$O(n\\log n)$ / $O(\\log n)$"),
-         ("tarjan", "v3 Tarjan, fixed", "near linear, offline"),
-         ("tarjan-rank-buggy", "v3 Tarjan + rank", "wrong answers"),
-         ("krt-tarjan", "KRT + Tarjan", "$O((n+q)\\alpha(n))$, offline"),
-         ("small-to-large", "small-to-large", "$O(q\\log q)$, offline"),
-         ("krt-sparse", "KRT + sparse table", "$O(n\\log n)$ / $O(1)$, online")]
+ORDER = [("naive", "tree walk"),
+         ("binary-lifting", "binary lifting"),
+         ("tarjan", "offline Tarjan"),
+         ("krt-tarjan", "KRT + Tarjan"),
+         ("small-to-large", "small-to-large"),
+         ("krt-sparse", "KRT + sparse table"),
+         ("tarjan-rank-buggy", "first version")]
 
 
 def table(name, caption, label):
@@ -28,7 +28,9 @@ def table(name, caption, label):
     out = ["\\begin{table}[t]\\centering\\small",
            "\\begin{tabular}{l" + "r" * len(cases) + "}", "\\toprule",
            " & " + " & ".join(c.replace("test ", "") for c in cases) + " \\\\", "\\midrule"]
-    for key, label_algo, _ in ORDER:
+    for key, label_algo in ORDER:
+        if key == "tarjan-rank-buggy":
+            out.append("\\midrule")
         cells = []
         for c in cases:
             r = get.get((c, key))
@@ -39,7 +41,7 @@ def table(name, caption, label):
                 cells.append(cell + ("$^\\ast$" if r["correct"] == "False" else ""))
         out.append(label_algo + " & " + " & ".join(cells) + " \\\\")
     out += ["\\bottomrule", "\\end{tabular}",
-            f"\\caption{{{caption} $^\\ast$: wrong answers.}}\\label{{{label}}}", "\\end{table}"]
+            f"\\caption{{{caption} $^\\ast$: wrong answers. The last row is the first version (\\cref{{sec:first}}).}}\\label{{{label}}}", "\\end{table}"]
     return "\n".join(out) + "\n"
 
 

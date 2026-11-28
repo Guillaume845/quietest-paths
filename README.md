@@ -8,6 +8,8 @@ Finding the walk between two points of a city whose loudest street is as quiet a
 
 There is also an [interactive version on a real map](https://guillaume845.github.io/quietest-paths/) of the Latin Quarter in Paris. The routes are computed in the browser by the code of this repository (through Pyodide), so it takes a few seconds to load.
 
+Every algorithm here comes with a proof of correctness and of its running time in the write-up, [`report/quietest_paths.pdf`](report/quietest_paths.pdf). This page gives the ideas.
+
 ## The problem
 
 The city is a connected graph and every street $e$ has a noise level $c_e$. Between two points $u$ and $v$ we look for the route whose worst street is the least noisy:
@@ -16,7 +18,7 @@ $$\beta(u,v) = \min_{P : u \leadsto v} \ \max_{e \in P} c_e .$$
 
 The idea behind the criterion is that a single very loud boulevard is enough to spoil a walk. In the literature this is the minimax, or bottleneck, path problem. The instances we were given go up to $n = 200\,000$ vertices, $m = 300\,000$ edges and $q = 500\,000$ queries, with a 30 second limit.
 
-I first worked on this in 2025 with Kristen Boitier, as a project for the algorithms course INF421 at École polytechnique. A year later I came back to it, rewrote everything, tested it properly and added the parts described below. Who did what is detailed in the credits at the bottom.
+I first worked on this in 2025 with Kristen Boitier, as a project for the algorithms course INF421 at École polytechnique. A year later I came back to it, rewrote everything, proved and tested it properly, and added the parts described below. Who did what is detailed in the credits at the bottom.
 
 ## Why a spanning tree is enough
 
@@ -30,43 +32,32 @@ After one run of Kruskal, the question becomes how to find the maximum edge on a
 
 | solver | idea | complexity | test 9 |
 |---|---|---|---|
-| v1, naive walk | DFS in the tree for each query | $O(n)$ per query | over 30 s |
-| v2, binary lifting | ancestors at distance $2^k$ and the max on the way | $O(n \log n)$, then $O(\log n)$ per query | 11.5 s |
-| v3, Tarjan with union by rank | offline LCA with a weighted union-find | gives wrong answers | 6.6 s |
-| v3, Tarjan fixed | same, without union by rank | close to linear, offline | 6.3 s |
-| KRT + Tarjan | LCA in the Kruskal reconstruction tree | $O((n+q)\,\alpha(n))$, offline | 4.7 s |
+| tree walk | DFS in the tree for each query | $O(n)$ per query | over 30 s |
+| binary lifting | ancestors at distance $2^k$ and the max on the way | $O(n \log n)$, then $O(\log n)$ per query, online | 11.5 s |
+| offline Tarjan | lowest common ancestors and path maxima in one DFS | $O((n+q) \log n)$, offline | 6.3 s |
+| reconstruction tree + Tarjan | LCA in the Kruskal reconstruction tree | $O((n+q)\,\alpha(n))$, offline | 4.7 s |
 | small-to-large | queries answered during Kruskal | $O(m \log m + q \log q)$, offline | 5.1 s |
-| KRT + sparse table | range maximum over the leaves of the KRT | $O(n \log n)$, then $O(1)$ per query, online | 3.0 s |
+| reconstruction tree + sparse table | range maximum over the leaves of the tree | $O(n \log n)$, then $O(1)$ per query, online | 3.0 s |
 
-Test 9 is the largest official instance (200 000 vertices, 300 000 edges, 500 000 queries). Times are measured on my laptop (i7-9750H), one core, without reading the input. All solvers except the rank version are compared with a brute-force oracle that does not use spanning trees at all (a Dijkstra where the cost of a path is its loudest edge), so the argument above is also checked numerically.
+Test 9 is the largest official instance (200 000 vertices, 300 000 edges, 500 000 queries). Times are measured on my laptop (i7-9750H), one core, without reading the input. "Offline" means that all queries must be known before answering.
 
-v1, v2, the rank version of Tarjan and KRT + Tarjan come from the original project, rewritten here. The fixed Tarjan, the sparse table and small-to-large are new.
+The tests compare every solver with a brute-force oracle that does not use spanning trees at all (a Dijkstra where the cost of a path is its loudest edge), so the argument above is also checked numerically. The repository contains one more solver, our original Tarjan with union by rank, which is wrong on purpose; it is explained in [its own section](#the-first-version-and-why-a-wrong-solver-is-kept) below.
 
-## Tarjan and union by rank
-
-Tarjan's offline algorithm finds lowest common ancestors with a single DFS: each finished subtree is merged into the set of its parent with a union-find. To get the maximum on the path as well, we stored on each union-find node the loudest edge between that node and its union-find parent, and we kept union by rank as in the textbook version.
-
-The answers were wrong, and we had not measured how often until I compared everything against the oracle. The rank version fails on 254 of 300 small random graphs, and already on a path with three vertices (1, 2, 3 with noise 1 then 0: the query (1, 2) gets 0). The LCA it returns is always correct; only the maximum is not.
-
-![Tarjan with union by rank on a 7 vertex tree](figures/tarjan_bug.gif)
-
-The animation shows why. With union by rank, the root of a set is whichever representative had the larger rank, and not necessarily an ancestor in the tree, so some union-find pointers go down or sideways (in red). The maxima stored along these pointers then describe paths to the wrong vertex. For the query (4, 3) the answer is 50, the edge between 1 and 2, but that edge is never on the union-find path.
-
-The fix is to drop union by rank and always attach a finished vertex below its parent in the tree, with the noise of the edge between them. Every pointer then goes to an ancestor, and path compression keeps the stored maxima correct. A query is handled in two steps: when its second endpoint is finished we know the LCA and store the query there, and when the DFS leaves the LCA both maxima can be read. Without the rank, path compression only guarantees $O(\log n)$ amortized per operation, but on these instances it runs as fast as the wrong version.
+**Offline Tarjan.** Tarjan's algorithm runs one DFS on the tree and, when a vertex is finished, links it below its parent in a union-find structure. With path compression, each vertex then points to an ancestor and stores the loudest edge on the way, so when the DFS leaves the lowest common ancestor of a query, both halves of the path can be read. A query is first parked at its lowest common ancestor (known as soon as its second endpoint is finished) and answered when the DFS leaves that vertex.
 
 ## Kruskal reconstruction trees
 
-What we used back then to get around the problem was the Kruskal reconstruction tree. While Kruskal runs, each time an edge of noise $c$ connects two components, we create a node of value $c$ with these two components as children. The result is a binary tree whose leaves are the $n$ vertices, with $n - 1$ internal nodes whose values increase towards the root (right panel of the animation).
+While Kruskal runs, each time an edge of noise $c$ connects two components, create a node of value $c$ with these two components as children. The result is a binary tree whose leaves are the $n$ vertices, with $n - 1$ internal nodes whose values increase towards the root (right panel of the animation).
 
-For two vertices $u$ and $v$, $\beta(u,v)$ is the value of their lowest common ancestor in this tree. That node was created at the moment $u$ and $v$ first ended up in the same component, and by then Kruskal had already tried every quieter edge. The problem becomes a plain LCA problem, so the textbook Tarjan with union by rank is correct again.
+For two vertices $u$ and $v$, $\beta(u,v)$ is the value of their lowest common ancestor in this tree. That node was created at the moment $u$ and $v$ first ended up in the same component, and by then Kruskal had already tried every quieter edge. The problem becomes a plain lowest common ancestor problem, with no maximum to carry along a path, and the textbook Tarjan algorithm solves it.
 
-Coming back to it, I noticed that one can avoid the LCA altogether. In the in-order traversal of the tree, leaves and internal nodes alternate, and between two leaves the highest internal node is exactly their LCA. If $g_k$ is the value between the $k$-th and the $(k+1)$-th leaf, and $u, v$ are at positions $i < j$,
+Coming back to it, I noticed that one can avoid the lowest common ancestor altogether. In the in-order traversal of the tree, leaves and internal nodes alternate, and between two leaves the highest internal node is exactly their lowest common ancestor. If $g_k$ is the value between the $k$-th and the $(k+1)$-th leaf, and $u, v$ are at positions $i < j$,
 
 $$\beta(u,v) = \max(g_i, \dots, g_{j-1}).$$
 
 That is a range maximum over $n - 1$ numbers. A sparse table answers it in constant time, and the queries no longer need to be known in advance.
 
-The same remark also gives a solver without any tree: $\beta(u,v)$ is the noise of the edge that first connects $u$ and $v$ in Kruskal. Each component keeps the list of its pending queries. When two components merge, I go through the shorter list, answer the queries whose other endpoint is on the other side, and move the remaining ones to the longer list. A query only moves into a list at least twice as long, so it moves $O(\log q)$ times.
+The same remark also gives a solver without any tree: $\beta(u,v)$ is the noise of the edge that first connects $u$ and $v$ in Kruskal. Each component keeps the list of its pending queries. When two components merge, I go through the shorter list, answer the queries whose other endpoint is on the other side, and move the remaining ones to the longer list. Proving that this costs $O(q \log q)$ in total is less direct than the usual "each element moves into a list twice as long" argument, because answered queries leave the lists; the write-up handles it.
 
 ## Running times
 
@@ -76,11 +67,9 @@ The same remark also gives a solver without any tree: $\beta(u,v)$ is the noise 
 
 ![Different graph shapes](figures/adversarial.png)
 
-The naive walk is quadratic in practice (slope 2.3 in the log-log plot) and needs 26 s already at $n = 5\,000$. All the other methods grow almost linearly. The sparse table on the reconstruction tree is the fastest on 7 of the 8 large official instances, around 3 s for 500 000 queries. Binary lifting stays well under the limit but is 2 to 7 times slower than the best: in Python, the $\log n$ jumps per query cost a lot.
+The tree walk is quadratic in practice (slope 2.3 in the log-log plot) and needs 26 s already at $n = 5\,000$. All the other methods grow almost linearly. The sparse table on the reconstruction tree is the fastest on 7 of the 8 large official instances, around 3 s for 500 000 queries. Binary lifting stays under the limit but is 2 to 7 times slower than the best: in Python, the $\log n$ jumps per query cost a lot.
 
-The shape of the tree matters more than I expected. On a path of 200 000 vertices, small-to-large becomes the slowest of the correct methods, while the reconstruction tree is not affected. On a star, the rank version of Tarjan happens to give the right answers, since a tree of depth one leaves no room for the bug.
-
-Measuring everything with the same script also showed that our original report was wrong on one point: it said binary lifting did not finish within 30 s, while it takes 10 to 15 s on the large instances.
+The shape of the tree matters more than I expected. On a path of 200 000 vertices, small-to-large becomes the slowest of the correct methods, while the reconstruction tree is not affected. The red bars are the faulty solver described below.
 
 ## On a real map
 
@@ -95,6 +84,20 @@ From the Jardin des Plantes to Saint-Michel, the shortest route (1.87 km) goes a
 ![Noise avoided against extra distance](figures/paris_tradeoff.png)
 
 Over 400 random walks longer than 800 m, the quiet route is strictly quieter than the shortest one in 85% of cases, with a median gain of 8 dB on the loudest street. The extra distance is large, though: 43% in the median, and more than 175% for the worst 10% of walks. Since minimax only looks at the single worst street, it is a rather crude criterion for real walks.
+
+## The first version, and why a wrong solver is kept
+
+Our 2025 version had four solvers: the tree walk, binary lifting, Tarjan, and Tarjan on the reconstruction tree. The Tarjan one was our main method, and it used union by rank, as in the textbook. When I compared everything against the oracle, it turned out to give wrong answers on 254 of 300 small random graphs, and already on a path with three vertices (1, 2, 3 with noise 1 then 0: the query (1, 2) gets 0 instead of 1). The lowest common ancestor it returns is always correct; only the maximum is not.
+
+I kept a faithful port of it (`tarjan_rank_buggy.py`), because the bug explains the design of the corrected version and of the reconstruction tree, and because it serves as a baseline: the corrected version is not slower. It is the only solver in the repository whose correctness is not claimed, and the tests check that it does fail on the counterexample.
+
+![Tarjan with union by rank on a 7 vertex tree](figures/tarjan_bug.gif)
+
+The animation shows what goes wrong. With union by rank, the root of a set is whichever representative had the larger rank, and not necessarily an ancestor in the tree, so some union-find pointers go down or sideways (in red). The maxima stored along these pointers then describe paths to the wrong vertex. For the query (4, 3) the answer is 50, the edge between 1 and 2, but that edge is never on the union-find path.
+
+The fix is the one described above: drop union by rank and always link a finished vertex below its tree parent, so that every pointer goes up the tree. The reconstruction tree avoids the issue in another way, since there the answer is read from a node of the tree and not from a path in the union-find forest.
+
+Measuring everything with the same script also showed that our original report was wrong on another point: it said binary lifting did not finish within 30 s, while it takes between 7 and 15 s on the large instances.
 
 ## Next steps
 
@@ -120,26 +123,25 @@ The ten instances from the course are not included (see [`data/README.md`](data/
 
 ```
 src/quietest_paths/   the solvers (pure Python, no dependency)
-  mst.py                Kruskal, tree helpers          naive.py           v1
-  binary_lifting.py     v2                             tarjan.py          v3, fixed
-  tarjan_rank_buggy.py  v3 with union by rank          krt.py             reconstruction tree, Tarjan, sparse table
+  mst.py                Kruskal, tree helpers          naive.py           tree walk
+  binary_lifting.py     binary lifting                 tarjan.py          offline Tarjan
+  krt.py                reconstruction tree, Tarjan, sparse table
   small_to_large.py     answers during Kruskal         routes.py          routes on a map
   oracle.py             brute force for the tests      generate.py        random instances
+  tarjan_rank_buggy.py  our first Tarjan, kept because it is wrong (see above)
 tests/                comparison with the oracle, counterexample, routes
 benchmarks/           timing script, plots, counterexample search
 simulation/           the two animations and the Paris figures
 docs/                 the interactive page (GitHub Pages + Pyodide)
-report/               write-up with proofs (quietest_paths.pdf) and its LaTeX source
+report/               write-up with all proofs (quietest_paths.pdf) and its LaTeX source
 results/              raw timings and statistics behind the figures
 ```
 
 ## Credits and references
 
-This started as a project with Kristen Boitier for INF421, the algorithms course taught by Benjamin Doerr at École polytechnique; the problem statement was written by Patrick Loiseau. The first versions (v1, v2, Tarjan with rank, reconstruction tree with Tarjan) were written together. The rewrite, the fixed Tarjan, the sparse table, small-to-large, the tests, the benchmarks, the animations, the Paris part and the web page are mine. Street data © OpenStreetMap contributors (ODbL).
+This started as a project with Kristen Boitier for INF421, the algorithms course taught by Benjamin Doerr at École polytechnique; the problem statement was written by Patrick Loiseau. The first versions (tree walk, binary lifting, Tarjan with rank, reconstruction tree with Tarjan) were written together. The rewrite, the corrected Tarjan, the sparse table, small-to-large, the proofs in their current form, the tests, the benchmarks, the animations, the Paris part and the web page are mine. Street data © OpenStreetMap contributors (ODbL).
 
 - M. Pollack, *The maximum capacity through a network*, Operations Research, 1960.
 - R. E. Tarjan, *Applications of path compression on balanced trees*, Journal of the ACM, 1979.
 - R. E. Tarjan and J. van Leeuwen, *Worst-case analysis of set union algorithms*, Journal of the ACM, 1984.
 - M. A. Bender and M. Farach-Colton, *The LCA problem revisited*, LATIN 2000.
-
-The write-up with the proofs is in [`report/quietest_paths.pdf`](report/quietest_paths.pdf).
